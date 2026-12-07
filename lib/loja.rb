@@ -1,0 +1,8 @@
+require_relative "loja/erros"
+require_relative "loja/produto"
+require_relative "loja/carrinho"
+require_relative "loja/pedido"
+require_relative "loja/estoque"
+require_relative "loja/recibo"
+require_relative "loja/pagador"
+require_relative "loja/checkout"
