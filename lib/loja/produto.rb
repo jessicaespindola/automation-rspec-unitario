@@ -11,6 +11,7 @@ module Loja
       @sku = sku.to_s
       @nome = nome.to_s
       @preco_centavos = preco_centavos
+      freeze
     end
   end
 end

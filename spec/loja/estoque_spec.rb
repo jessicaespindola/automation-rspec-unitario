@@ -22,6 +22,23 @@ RSpec.describe Loja::Estoque do
     expect(estoque.saldo("mochila")).to eq(5)
   end
 
+  it "nao baixa nenhum item se algum nao tem saldo" do
+    mochila_e_lanterna = described_class.new("mochila" => 5, "lanterna" => 0)
+
+    expect { mochila_e_lanterna.reservar_todos([["mochila", 1], ["lanterna", 1]]) }
+      .to raise_error(Loja::SemEstoque) { |erro| expect(erro.sku).to eq("lanterna") }
+
+    expect(mochila_e_lanterna.saldo("mochila")).to eq(5)
+    expect(mochila_e_lanterna.saldo("lanterna")).to eq(0)
+  end
+
+  it "soma o mesmo sku antes de decidir se cabe" do
+    expect { estoque.reservar_todos([["mochila", 3], ["mochila", 3]]) }
+      .to raise_error(Loja::SemEstoque)
+
+    expect(estoque.saldo("mochila")).to eq(5)
+  end
+
   it "recusa quantidade invalida" do
     expect { estoque.reservar("mochila", 0) }.to raise_error(ArgumentError, /positiva/)
     expect(estoque.saldo("mochila")).to eq(5)

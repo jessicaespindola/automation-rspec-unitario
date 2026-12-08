@@ -2,19 +2,16 @@ RSpec.describe Loja::Pedido do
   subject(:pedido) { described_class.new(carrinho: carrinho, cupom: cupom) }
 
   let(:cupom) { nil }
-  let(:carrinho) { Loja::Carrinho.new }
-  let(:mochila) { Loja::Produto.new(sku: "mochila", nome: "Mochila", preco_centavos: preco) }
-  let(:preco) { 8_000 }
-
-  before { carrinho.adicionar(mochila, quantidade: quantidade) }
-
   let(:quantidade) { 1 }
+  let(:preco) { 8_000 }
+  let(:mochila) { Loja::Produto.new(sku: "mochila", nome: "Mochila", preco_centavos: preco) }
+  let(:carrinho) { Loja::Carrinho.new.adicionar(mochila, quantidade: quantidade) }
 
   describe "desconto por valor" do
     context "abaixo de R$ 100,00" do
       let(:preco) { 9_999 }
 
-      it "nao aplica percentual" do
+      it "nao aplica percentual", :aggregate_failures do
         expect(pedido.subtotal_centavos).to eq(9_999)
         expect(pedido.desconto_centavos).to eq(0)
         expect(pedido.total_centavos).to eq(9_999)

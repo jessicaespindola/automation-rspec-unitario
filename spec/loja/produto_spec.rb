@@ -25,5 +25,11 @@ RSpec.describe Loja::Produto do
         described_class.new(sku: "  ", nome: "Mochila", preco_centavos: 100)
       end.to raise_error(ArgumentError, /sku/)
     end
+
+    it "recusa nome em branco" do
+      expect do
+        described_class.new(sku: "mochila", nome: "  ", preco_centavos: 100)
+      end.to raise_error(ArgumentError, /nome/)
+    end
   end
 end

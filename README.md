@@ -66,7 +66,7 @@ A suíte inteira fica bem abaixo de um segundo. O relatório final lista os exem
 lib/loja/produto.rb       sku, nome, preco em centavos
 lib/loja/carrinho.rb      soma quantidade e subtotal
 lib/loja/pedido.rb        percentual e cupom
-lib/loja/estoque.rb       saldo em memoria
+lib/loja/estoque.rb       saldo e reserva do conjunto, sem baixa parcial
 lib/loja/checkout.rb      reserva, depois cobra
 lib/loja/pagador.rb       interface do gateway, sem chamada real
 spec/loja/*_spec.rb       um arquivo por classe
@@ -92,17 +92,17 @@ O `let(:preco)` deste `context` substitui o preço padrão. O `before` do grupo 
 No checkout, o teste não quer um gateway de cartão nem um banco de estoque. Ele quer saber se, com uma mochila de R$ 100,00, a cobrança vai a R$ 90,00 e se ela só sai depois da reserva.
 
 ```ruby
-expect(estoque).to receive(:reservar).with("mochila", 1).ordered
+expect(estoque).to receive(:reservar_todos).with([["mochila", 1]]).ordered
 expect(pagador).to receive(:cobrar).with(centavos: 9_000, referencia: "mochila:1").ordered
 ```
 
-`.ordered` exige essa sequência. O exemplo ao lado garante o contrário: sem saldo, `cobrar` não é chamado.
+`.ordered` exige essa sequência na borda: uma reserva do conjunto, depois a cobrança. O exemplo ao lado garante o contrário: se `reservar_todos` falha, `cobrar` não é chamado. O teste não espia `disponivel?` nem cada `reservar` interno. Isso fica no `Estoque`, com o objeto real.
 
 O carrinho passado ao checkout é um `Loja::Carrinho` de verdade. Double fica na borda. Dobrar o carrinho esconderia a regra que o teste deveria proteger.
 
 ## Cenários
 
-23 exemplos. Cada linha é uma regra que a suíte segura. O arquivo é o lugar para alterar quando a regra mudar.
+25 exemplos. Cada linha é uma regra que a suíte segura. O arquivo é o lugar para alterar quando a regra mudar.
 
 | Cenário | O que fica travado | Arquivo |
 | --- | --- | --- |
@@ -110,6 +110,7 @@ O carrinho passado ao checkout é um `Loja::Carrinho` de verdade. Double fica na
 | Recusa preço negativo | `ArgumentError` | `spec/loja/produto_spec.rb` |
 | Recusa preço fracionado | `10.5` não entra; centavo é `Integer` | `spec/loja/produto_spec.rb` |
 | Recusa sku em branco | sku só com espaço falha | `spec/loja/produto_spec.rb` |
+| Recusa nome em branco | nome só com espaço falha | `spec/loja/produto_spec.rb` |
 | Começa vazio | carrinho novo tem subtotal 0 | `spec/loja/carrinho_spec.rb` |
 | Soma o mesmo sku | a segunda inclusão soma a quantidade e mantém o primeiro preço | `spec/loja/carrinho_spec.rb` |
 | Soma produtos diferentes | mochila + 2 lanternas | `spec/loja/carrinho_spec.rb` |
@@ -125,41 +126,42 @@ O carrinho passado ao checkout é um `Loja::Carrinho` de verdade. Double fica na
 | Reservar baixa o saldo | de 5 para 3 ao reservar 2 | `spec/loja/estoque_spec.rb` |
 | Reservar além do saldo | `Loja::SemEstoque` e o saldo continua 5 | `spec/loja/estoque_spec.rb` |
 | Quantidade inválida no estoque | reservar 0 não mexe no saldo | `spec/loja/estoque_spec.rb` |
-| Checkout feliz | reserva `mochila` e cobra 9.000 centavos, nesta ordem | `spec/loja/checkout_spec.rb` |
-| Sem saldo | não chama `reservar` nem `cobrar` | `spec/loja/checkout_spec.rb` |
-| Reserva que falha | a exceção sai antes de `cobrar` | `spec/loja/checkout_spec.rb` |
+| Reserva do conjunto sem baixa parcial | se a lanterna falta, a mochila continua com saldo 5 | `spec/loja/estoque_spec.rb` |
+| Mesmo sku somado antes da baixa | 3 + 3 com saldo 5 não reserva nada | `spec/loja/estoque_spec.rb` |
+| Checkout feliz | `reservar_todos` e depois cobra 9.000 centavos | `spec/loja/checkout_spec.rb` |
+| Reserva que falha | `cobrar` não é chamado | `spec/loja/checkout_spec.rb` |
 | Checkout com carrinho vazio | não consulta estoque nem pagador | `spec/loja/checkout_spec.rb` |
 
 ## Última execução
 
-Corrida local de 7 de dezembro de 2026. Ruby 3.3.13, Windows, sem browser. Comando `bundle exec rspec`, seed `43877`.
+Corrida local de 7 de dezembro de 2026, depois da reserva em conjunto. Ruby 3.3.13, Windows, sem browser. Comando `bundle exec rspec`, seed `26656`.
 
-**23 exemplos, 0 falhas.** A suíte levou 0.10966 segundos. Carregar os arquivos levou 0.48096 segundos. No projeto de ponta a ponta, cinco fluxos de Chrome levaram 9.99 segundos.
+**25 exemplos, 0 falhas.** A suíte levou 0.51443 segundos. Carregar os arquivos levou 2.47 segundos. No projeto de ponta a ponta, cinco fluxos de Chrome levaram 9.99 segundos.
 
 | Grupo | Exemplos | Tempo do grupo | Média |
 | --- | --- | --- | --- |
-| Checkout | 4 | 0.04211 s | 0.01053 s |
-| Carrinho | 4 | 0.02547 s | 0.00637 s |
-| Produto | 4 | 0.01241 s | 0.00310 s |
-| Estoque | 4 | 0.01115 s | 0.00279 s |
-| Pedido | 7 | 0.00805 s | 0.00115 s |
+| Checkout | 3 | 0.26417 s | 0.08806 s |
+| Carrinho | 4 | 0.06615 s | 0.01654 s |
+| Estoque | 6 | 0.06068 s | 0.01011 s |
+| Pedido | 7 | 0.04063 s | 0.00580 s |
+| Produto | 5 | 0.03882 s | 0.00776 s |
 
-O RSpec lista os 10 mais lentos. Juntos, 0.0734 segundos, 66,9% da suíte. O checkout feliz é o mais caro porque monta os doubles e as expectativas `ordered`.
+O RSpec lista os 10 mais lentos. Juntos, 0.44764 segundos, 87% da suíte. O primeiro exemplo que monta o double do checkout concentra a maior parte desse tempo.
 
 | Exemplo | Tempo |
 | --- | --- |
-| Checkout — reserva o item e cobra o total já com desconto | 0.03875 s |
-| Carrinho — recusa quantidade zero | 0.01103 s |
-| Carrinho — começa vazio | 0.00688 s |
-| Carrinho — soma produtos diferentes | 0.00585 s |
-| Estoque — baixa o saldo ao reservar | 0.00460 s |
-| Estoque — informa saldo zero para sku desconhecido | 0.00298 s |
-| Pedido — cupom limita o desconto ao subtotal | 0.00103 s |
-| Checkout — não cobra se a reserva falha | 0.00089 s |
-| Checkout — não reserva nem cobra quando falta saldo | 0.00082 s |
-| Checkout — recusa carrinho vazio | 0.00058 s |
+| Checkout — não cobra quando a reserva falha | 0.25797 s |
+| Carrinho — recusa quantidade zero | 0.06308 s |
+| Estoque — baixa o saldo ao reservar | 0.05626 s |
+| Pedido — abaixo de R$ 100,00 não aplica percentual | 0.02930 s |
+| Produto — recusa preço fracionado | 0.01961 s |
+| Produto — guarda sku, nome e preço | 0.01627 s |
+| Checkout — reserva o conjunto e cobra o total | 0.00186 s |
+| Checkout — recusa carrinho vazio | 0.00172 s |
+| Pedido — cupom limita o desconto ao subtotal | 0.00087 s |
+| Pedido — cupom soma R$ 5,00 ao percentual | 0.00070 s |
 
-Para repetir a ordem: `bundle exec rspec --seed 43877`. O seed repete a ordem dos exemplos, não estes milissegundos.
+Para repetir a ordem: `bundle exec rspec --seed 26656`. O seed repete a ordem dos exemplos, não estes milissegundos.
 
 ## Vantagens e desvantagens
 

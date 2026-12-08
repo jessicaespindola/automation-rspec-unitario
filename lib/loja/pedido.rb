@@ -10,7 +10,7 @@ module Loja
     def initialize(carrinho:, cupom: nil)
       raise CarrinhoVazio if carrinho.vazio?
 
-      @linhas = carrinho.linhas.map(&:dup)
+      @linhas = carrinho.linhas.map { |linha| linha.dup.freeze }.freeze
       @cupom = cupom.to_s.strip
       @cupom = nil if @cupom.empty?
     end
@@ -20,12 +20,7 @@ module Loja
     end
 
     def desconto_centavos
-      desconto = 0
-      if subtotal_centavos >= LIMITE_DESCONTO_CENTAVOS
-        desconto += (subtotal_centavos * DESCONTO_PERCENTUAL) / 100
-      end
-      desconto += CUPOM_CENTAVOS if cupom_bemvindo?
-      [desconto, subtotal_centavos].min
+      [desconto_por_valor + desconto_do_cupom, subtotal_centavos].min
     end
 
     def total_centavos
@@ -33,6 +28,16 @@ module Loja
     end
 
     private
+
+    def desconto_por_valor
+      return 0 if subtotal_centavos < LIMITE_DESCONTO_CENTAVOS
+
+      (subtotal_centavos * DESCONTO_PERCENTUAL) / 100
+    end
+
+    def desconto_do_cupom
+      cupom_bemvindo? ? CUPOM_CENTAVOS : 0
+    end
 
     def cupom_bemvindo?
       cupom&.casecmp(CUPOM)&.zero?

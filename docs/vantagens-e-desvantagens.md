@@ -30,7 +30,7 @@ O exemplo `change { estoque.saldo("mochila") }.from(5).to(3)` ainda confere que 
 
 ### O double corta a borda sem apagar a unidade
 
-`Loja::Checkout` precisa de estoque e de um pagador. No teste, `instance_double` finge os dois. O checkout em si é real: ele decide quando chamar `reservar` e com quantos centavos chamar `cobrar`.
+`Loja::Checkout` precisa de estoque e de um pagador. No teste, `instance_double` finge os dois. O checkout em si é real: ele decide quando chamar `reservar_todos` e com quantos centavos chamar `cobrar`. A conta de "não baixar um item se o outro não cabe" fica no `Estoque` real, não numa sequência de `disponivel?` e `reservar` espiada pelo checkout.
 
 O double é verificador. Ele consulta os métodos de `Loja::Pagador`. Um typo em `cobrar` quebra o exemplo. Um `double("pagador")` solto aceitaria qualquer nome e o teste continuaria verde.
 
